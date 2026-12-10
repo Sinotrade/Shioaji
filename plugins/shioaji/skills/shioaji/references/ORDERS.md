@@ -479,6 +479,7 @@ order = sj.StockOrder(
     time_in_force="DAY",    # DAY / OPG / ATC (ROD is taken as DAY)
     account=intl,
     all_or_none=False,      # optional AON 全部成交否則不成交
+    currency="USD",         # optional settlement currency USD / TWD 交割幣別，省略照帳戶設定
 )
 trade = api.place_order(contract, order)
 
@@ -498,6 +499,7 @@ api.list_trades()
 | `price_type` | `LMT` or `MKT` only |
 | `time_in_force` | `DAY`, `OPG` (at the opening), `ATC` (at the close); `ROD` is sent and reported as `DAY`. `IOC` / `FOK` pass the SDK check but the backend rejects them for US stocks (HTTP 400 `UNSUPPORTED_ORDER_COMBINATION`) 美股後台目前只接受 DAY／OPG／ATC |
 | `all_or_none` | Optional bool, default `False` |
+| `currency` | Optional settlement currency, `"USD"` / `"TWD"` or `sj.Currency.USD` / `sj.Currency.TWD`; keyword only. Omitted (`None`) follows the account setting. The trading currency is `contract.currency`. 交割幣別，省略照帳戶設定 |
 | `order_lot` | Only `Common` (the default; US quantity is always in shares). Any other lot raises before sending 只接受 Common |
 | `order_cond` | Only `Cash` (the default). Any other condition raises before sending 只接受 Cash |
 | `daytrade_short` | Not supported for US; `True` raises (leave it `False` / unset) |
@@ -542,7 +544,8 @@ anything is sent. A `float` quantity raises `TypeError`. Reasons (exact text):
 | `order_cond` not Cash | `order_cond MarginTrading is not supported for US orders: US orders are cash only, use order_cond Cash (the default)` |
 | `daytrade_short=True` | `daytrade_short is not supported for US orders: leave it False (the default)` |
 | `custom_field` set | `custom_field is not supported for US orders` |
-| US-only value on a Taiwan contract 台股用了美股值 | `time_in_force DAY is only for US contracts (Taiwan: ROD, IOC, FOK)`, `all_or_none is only for US contracts` |
+| Settlement currency not USD / TWD 交割幣別錯誤 | `US order currency must be USD or TWD, got HKD` |
+| US-only value on a Taiwan contract 台股用了美股值 | `time_in_force DAY is only for US contracts (Taiwan: ROD, IOC, FOK)`, `all_or_none is only for US contracts`, `currency is only for US contracts` |
 | HK / JP contract 港股、日股 | `HK orders are not supported yet; only TW and US contracts can be ordered` |
 | US futures / options | `US futures and options are not supported` |
 
@@ -597,7 +600,7 @@ do not loop on the same request.
 
 ### US trade fields 美股委託資料
 
-- `trade.order` carries `all_or_none`, `currency` (`USD`), `region` (`US`),
+- `trade.order` carries `all_or_none`, `currency` (settlement currency `USD` / `TWD`, `None` when unknown), `region` (`US`),
   `session` and `trade_date`; `trade.status.avg_price` is the
   quantity-weighted average fill price. Taiwan trades leave them `None`.
 - **US numbers are `decimal.Decimal` 美股數值為 Decimal.** For US trades,
@@ -643,14 +646,15 @@ account. They update the same live `trade` before the callback runs.
 |---|---|
 | `event_id` | `v1:IO:...` receipt ID |
 | `operation` | `op_type` (`New`, `UpdateQty`, `Cancel`; a rejected New arrives as `New` with a non-`"00"` code), `op_code` (`"00"` success), `op_msg` |
-| `order` | `id`, `seqno`, `ordno` (`""` when the broker has none, e.g. a failed New), `account` (only `account_type` `"H"`, `broker_id`, `account_id` are reported), `action`, `price` / `quantity` (original order quantity) as `Decimal` or `None`, `price_type` (raw string: `LMT`, `MKT`, ...; `""` when not reported), `time_in_force` (raw string: `DAY`, `OPG`, `ATC`, `IOC`, `FOK`, ...), `aon`, `session` (only when the broker sent a known session) |
+| `order` | `id`, `seqno`, `ordno` (`""` when the broker has none, e.g. a failed New), `account` (only `account_type` `"H"`, `broker_id`, `account_id` are reported), `action`, `price` / `quantity` (original order quantity) as `Decimal` or `None`, `price_type` (raw string: `LMT`, `MKT`, ...; `""` when not reported), `time_in_force` (raw string: `DAY`, `OPG`, `ATC`, `IOC`, `FOK`, ...), `aon`, `currency` (settlement currency `USD` / `TWD`, `None` when unknown; 1.8.1), `session` (only when the broker sent a known session) |
 | `status` | `id`, `exchange_ts` (epoch seconds, float), `cancel_quantity`, `order_quantity` (`Decimal` or `None`), `web_id` |
-| `contract` | `code`, `security_type` (`STK`), `region` (`US`), `currency` |
+| `contract` | `code`, `security_type` (`STK`), `region` (`US`), `currency` (trading currency) |
 
 `IntlDeal` payload keys: `event_id` (`v1:ID:...`), `trade_id` (= `order.id` of
 the `IntlOrder`), `seqno`, `ordno`, `exchange_seq` (the fill's match number),
 `broker_id`, `account_id`, `action`, `code`, `region`, `price` and `quantity`
-(`Decimal`; fills may be fractional shares), `web_id`, `ts` (epoch seconds).
+(`Decimal`; fills may be fractional shares), `web_id`, `ts` (epoch seconds),
+`currency` (settlement currency `USD` / `TWD`, `None` when unknown; 1.8.1).
 In SSE JSON the decimals are strings.
 `IntlDeal` 的 `price`、`quantity` 為 `Decimal`（可能是零股小數），SSE 中為字串。
 

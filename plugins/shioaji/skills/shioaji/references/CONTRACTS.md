@@ -64,7 +64,7 @@ print(
 |-----------------|------------------|---------------------------------|
 | `STK` | `StockInfo` | `currency`, `unit`, `day_trade`, `reference`, margin/short fields |
 | `STK` (`region="US"`, 1.8.0) | `UsStockInfo` | `instrument_type`, `exchange_mic`, `round_lot`, `industry_l1/l2`, ETF fields |
-| `IND` | `IndexInfo` | `reference`, `open_time`, `close_time` |
+| `IND` (TW, and `region="US"` from 1.8.1) | `IndexInfo` | `reference`, `open_time`, `close_time` |
 | `FUT` | `FuturesInfo` | `root`, `delivery_month`, `multiplier`, `tick_rule`, limits |
 | `OPT` | `OptionInfo` | `root`, `strike_price`, `option_right`, `expiry_weekday`, `tick_rule` |
 | `WRT` | `WarrantInfo` | `underlying_code`, `call_put`, `strike_price`, `expiry_date` |
@@ -211,11 +211,12 @@ txo_chain = await api.contracts.options("TXO")
 ## US Stocks 美股
 
 > **1.8.0.** US stocks (contracts, orders, active reports,
-> accounting, quotes) ship in 1.8.0. Only `security_type="STK"` exists for US; HK and other
+> accounting, quotes) ship in 1.8.0. US has `security_type="STK"` and, from
+> 1.8.1, NASDAQ indices (`"IND"`, see [US Indices](#us-indices-美股指數)); HK and other
 > markets are not supported. Orders → [ORDERS.md § US Stock Orders](ORDERS.md#us-stock-orders-美股下單),
 > quotes → [STREAMING.md § US Quotes](STREAMING.md#us-quotes-美股行情),
 > accounting → [ACCOUNTING.md § IntlAccount](ACCOUNTING.md#intlaccount-美股帳戶).
-> **1.8.0** 起支援美股（商品檔、下單、回報、帳務、行情）；美股只有 STK，港股等其他市場不支援。
+> **1.8.0** 起支援美股（商品檔、下單、回報、帳務、行情）；美股有 STK，1.8.1 起另有 NASDAQ 指數（IND），港股等其他市場不支援。
 
 A US contract is resolved by `{region, exchange, security_type, code}`.
 `exchange` is one of `NASDAQ`, `NYSE` (incl. NYSE Arca and NYSE American),
@@ -236,9 +237,10 @@ if info.instrument_type == "ETF":
 ```
 
 - `get(code, region=None, security_type=None, exchange=None)`: `region`
-  defaults to the exchange's region, else `TW`. With `exchange`, a contract
-  listed on another exchange returns `None`; an exchange from another region
-  raises `ValueError`.
+  defaults to the exchange's region, else `TW`. Without `security_type`,
+  types are searched in order (STK, IND, ...) and a match on another exchange
+  moves on to the next type; nothing on that exchange returns `None`. An
+  exchange from another region raises `ValueError`.
 - Always pass `region="US"` or a US `exchange` for a US contract. With
   neither, `get` searches Taiwan only, so `get("AAPL")` returns `None`.
   查美股一定要帶 `region="US"` 或美股的 `exchange`；兩者都沒帶只會查台股，`get("AAPL")` 會回 `None`。
@@ -275,6 +277,38 @@ discriminator for every info type); coded fields are raw codes (`"instrument_typ
 `isin` is `null` until licensing is confirmed; `dividend_frequency` is ETF/ETN
 only (weekly ICE fund master), so stocks always return `null`.
 
+### US Indices 美股指數
+
+> **1.8.1.** 34 NASDAQ indices (`COMP`, `NDX`, `SOX`, ...): `region="US"`,
+> `security_type="IND"`, `exchange="NASDAQ"`. Only through `api.contracts`;
+> the legacy `api.Contracts.Indexs` stays Taiwan only.
+> 1.8.1 起提供 NASDAQ 指數，只走 `api.contracts`。
+
+Index codes can equal US stock codes (`COMP` is also a NYSE stock), so ask
+for the index with `security_type="IND"` (or `exchange="NASDAQ"`); a bare
+`get("COMP", region="US")` returns the stock.
+指數代碼可能和個股相同（COMP），要指數請帶 `security_type="IND"`。
+
+```python
+comp = api.contracts.get("COMP", region="US", security_type="IND")
+api.contracts.get("COMP", region="US", exchange="NASDAQ")   # also the index
+api.contracts.get("COMP", region="US")                      # the NYSE stock
+indices = api.contracts.list("IND", region="US")
+
+info = api.contracts.info(comp)   # IndexInfo
+print(info.name, info.reference, info.open_time, info.close_time, info.update_date)
+```
+
+`IndexInfo` has the same six fields as Taiwan indices; `open_time` /
+`close_time` (`"09:30"` / `"16:00"`) are US Eastern and `update_date` is the
+US Eastern trade date. HTTP `/info` returns `"dataset": "US/IND"` with the
+same `IndexContractInfoRecord` shape as `"TW/IND"`. Indices have no trades,
+so `api.ticks` rejects a US index with a validation error; use `api.kbars` or
+`api.snapshots`, which returns a US index as `UsSnapshot` like a US stock,
+with `snap.security_type == SecurityType.Index` (HTTP rows: `"region": "US"`,
+`"security_type": "IND"`, UsSnapshot fields). 指數沒有逐筆成交，`api.ticks` 會回 validation error。 Quotes:
+[STREAMING.md § US Index Quotes](STREAMING.md#us-index-quotes-美股指數行情).
+
 ---
 
 ## HTTP API
@@ -285,7 +319,7 @@ All Contract V2 query endpoints use `GET`. Authenticate exactly as described in 
 # Exact code; security_type and exchange are optional and narrow the lookup.
 curl "http://localhost:8080/api/v1/data/contracts/2330?region=TW&security_type=STK"
 
-# Flat typed info; `dataset` ("TW/STK", "US/STK", ...) is the OpenAPI discriminator.
+# Flat typed info; `dataset` ("TW/STK", "US/STK", "US/IND", ...) is the OpenAPI discriminator.
 curl "http://localhost:8080/api/v1/data/contracts/2330/info?region=TW&security_type=STK"
 
 # All STK bases, or a one-based page for a large UI.

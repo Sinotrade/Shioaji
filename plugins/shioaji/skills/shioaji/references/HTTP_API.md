@@ -383,8 +383,8 @@ All stream data endpoints use Server-Sent Events (SSE). Connect with `Accept: te
 | GET | `/api/v1/stream/data/quote_stk` | Yes | Stock quote data stream |
 | GET | `/api/v1/stream/data/quote_fop` | Yes | Futures/options quote data stream |
 | GET | `/api/v1/stream/data/quote_idx` | Yes | Index quote data stream |
-| GET | `/api/v1/stream/data/tick_stk_us` | Yes | US trade stream with `freshness` (1.8.0); carries both `Tick` (trimmed) and `TickFull` subscriptions — [STREAMING.md § US Quotes](STREAMING.md#us-quotes-美股行情) |
-| GET | `/api/v1/stream/data/bidask_stk_us` | Yes | US best bid/ask stream with `freshness` (1.8.0) |
+| GET | `/api/v1/stream/data/tick_stk_us` | Yes | US trade stream (1.8.0); carries both `Tick` (trimmed) and `TickFull` subscriptions — [STREAMING.md § US Quotes](STREAMING.md#us-quotes-美股行情) |
+| GET | `/api/v1/stream/data/bidask_stk_us` | Yes | US best bid/ask stream (1.8.0) |
 | POST | `/api/v1/stream/subscribe/halt_stk_us` | Yes | Subscribe the US halt feed `IS/v1/HALT/US` (no body) |
 | POST | `/api/v1/stream/unsubscribe/halt_stk_us` | Yes | Unsubscribe the US halt feed and clear the halt book |
 | GET | `/api/v1/stream/data/halt_stk_us` | Yes | US halt / resumption event stream |
@@ -632,7 +632,7 @@ Get K-bar (OHLCV) data.
 US only, from 1.8.0: optional `sessions` (same values as ticks); a US reply then adds a `Session` column (names). Taiwan replies have no `Session` key; a Taiwan request with `sessions` gets HTTP 400.
 美股限定，1.8.0 起：可帶 `sessions`（同 ticks），美股回覆多 `Session` 欄（名稱）；台股回覆沒有 `Session`，台股請求帶 `sessions` 回 HTTP 400。
 
-US contracts (1.8.0): the three endpoints above also take US stocks; send `"region": "US"` and the real exchange (e.g. `{"security_type": "STK", "region": "US", "exchange": "NASDAQ", "code": "AAPL"}`). Snapshots may mix Taiwan and US contracts (max 2500) and return rows in request order, each tagged `"region": "TW"` (Snapshot) or `"US"` (UsSnapshot, integer UTC-ns `ts`, `trade_date`). A US ticks reply is `UsTicks` (integer UTC-ns `ts` column, `session`, `updates_last`, `odd_lot`, nullable bid/ask); `date` is the US Eastern trade date (rolls over at 20:00 ET from around 2026-12-06) and `time_start` / `time_end` (`"RangeTime"`) are UTC times; at most 100000 rows per reply. US K-bars use the same `KBars` JSON with UTC bar-end `datetime`, regular session by default. History starts 2026-10-27. Details: [MARKET_DATA.md § US Market Data](MARKET_DATA.md#us-market-data-美股歷史行情與快照).
+US contracts (1.8.0): the three endpoints above also take US stocks; send `"region": "US"` and the real exchange (e.g. `{"security_type": "STK", "region": "US", "exchange": "NASDAQ", "code": "AAPL"}`). Snapshots may mix Taiwan and US contracts (max 2500) and return rows in request order, each tagged `"region": "TW"` (Snapshot, no `security_type`) or `"US"` (UsSnapshot, integer UTC-ns `ts`, `trade_date`, and its `security_type`: `"STK"` for a US stock or, from 1.8.1, `"IND"` for a US index; Python: `snap.security_type == SecurityType.Index`). Dispatch on `region`, then `security_type` for US rows (the OpenAPI schema has a discriminator at each level: `SnapshotItem` on `region`, `UsSnapshotRow` on `security_type`). A US ticks reply is `UsTicks` (integer UTC-ns `ts` column, `session`, `updates_last`, `odd_lot`, nullable bid/ask); `date` is the US Eastern trade date (rolls over at 20:00 ET from around 2026-12-06) and `time_start` / `time_end` (`"RangeTime"`) are UTC times; at most 100000 rows per reply. US K-bars use the same `KBars` JSON with UTC bar-end `datetime`, regular session by default. History starts 2026-10-27. Details: [MARKET_DATA.md § US Market Data](MARKET_DATA.md#us-market-data-美股歷史行情與快照).
 
 #### POST `/api/v1/data/daily_quotes`
 
@@ -731,7 +731,7 @@ curl "http://localhost:8080/api/v1/data/contracts/2330/info?region=TW&security_t
 
 For TW stocks, a missing source currency is normalized to `TWD`. Boolean and integer fields are emitted as JSON booleans and numbers, not strings.
 
-Every info record carries `dataset` = `"{region}/{security_type}"` (`TW/STK`, `US/STK`, `TW/IND`, `TW/FUT`, `TW/OPT`, `TW/WRT`). It is the single OpenAPI discriminator of the info `oneOf` (with an explicit mapping), so generated clients should dispatch on `dataset`, not `security_type`: US stocks (`region=US`, 1.8.0) also use `"security_type": "STK"` but have a different shape (`UsStockContractInfoRecord` vs `StockContractInfoRecord`). US info has no TW rule fields and emits coded fields as raw codes: strings for `exchange_mic`, `instrument_type`, `classification_source`; integers for `industry_l1`, `industry_l2`, `fund_category`, `dividend_frequency`. `isin` is `null` until licensing is confirmed, and `dividend_frequency` is set only for ETF/ETN (weekly ICE fund master); stocks return `null`. Codes newer than the server's SDK are passed through unchanged, so clients should tolerate unknown values. Code tables: [CONTRACT_FIELDS.md § UsStockInfo](CONTRACT_FIELDS.md#usstockinfo-attributes-美股資訊屬性).
+Every info record carries `dataset` = `"{region}/{security_type}"` (`TW/STK`, `US/STK`, `TW/IND`, `US/IND`, `TW/FUT`, `TW/OPT`, `TW/WRT`; `TW/IND` and `US/IND` share `IndexContractInfoRecord`, US index times are US Eastern). It is the single OpenAPI discriminator of the info `oneOf` (with an explicit mapping), so generated clients should dispatch on `dataset`, not `security_type`: US stocks (`region=US`, 1.8.0) also use `"security_type": "STK"` but have a different shape (`UsStockContractInfoRecord` vs `StockContractInfoRecord`). US info has no TW rule fields and emits coded fields as raw codes: strings for `exchange_mic`, `instrument_type`, `classification_source`; integers for `industry_l1`, `industry_l2`, `fund_category`, `dividend_frequency`. `isin` is `null` until licensing is confirmed, and `dividend_frequency` is set only for ETF/ETN (weekly ICE fund master); stocks return `null`. Codes newer than the server's SDK are passed through unchanged, so clients should tolerate unknown values. Code tables: [CONTRACT_FIELDS.md § UsStockInfo](CONTRACT_FIELDS.md#usstockinfo-attributes-美股資訊屬性).
 
 ```bash
 curl "http://localhost:8080/api/v1/data/contracts/AAPL/info?region=US&security_type=STK"
@@ -938,7 +938,8 @@ login session. Available since 1.5.12 (#234).
 
 US stock order (IntlAccount; quantity in shares; `time_in_force`
 DAY/OPG/ATC (IOC/FOK are rejected by the backend with 400), ROD is taken as DAY, ATC is at the close; `price_type`
-LMT/MKT; optional `all_or_none`). The server checks only the price, whole
+LMT/MKT; optional `all_or_none`; optional `currency`, the settlement currency
+`USD` or `TWD`, omitted to follow the account setting). The server checks only the price, whole
 shares, the IntlAccount and the Taiwan-only fields the US wire does not carry
 (`order_lot` other than `Common`, `order_cond` other than `Cash`,
 `daytrade_short: true`, `custom_field`; each is a 400); a combination the broker does not
@@ -971,6 +972,7 @@ or a decimal string; a US order takes whole shares only (`"2.0"` counts as
     "price_type": "LMT",
     "time_in_force": "DAY",
     "all_or_none": false,
+    "currency": "USD",
     "account": { "account_type": "H", "broker_id": "9A95", "account_id": "1234567" }
   }
 }
@@ -1292,7 +1294,7 @@ data: {"code":"2330","close":"2235","volume":100,"intraday_odd":true, ...}
 **GET `/api/v1/stream/data`** -- All data types merged into one SSE connection. Events are tagged:
 - `tick_stk`, `bidask_stk`, `quote_stk` -- stock data
 - `tick_fop`, `bidask_fop`, `quote_fop` -- futures/options data
-- `quote_idx` -- index data (QUO-only, exchange/master contract code)
+- `quote_idx` -- index data (QUO-only, exchange/master contract code). US indices (1.8.1, `{"security_type":"IND","exchange":"NASDAQ","code":"COMP","quote_type":"Tick"}`, any quote type) arrive here too, with `"exchange": "NASDAQ"` and US Eastern `Time` carrying its offset (`"09:47:22.115000-05:00"`)
 - `calculated_index`, `index_contribution`, `industry_contribution`, `index_components` -- enriched index data
 - `kbar` -- realtime stock KBar
 - `scanner` -- market signals

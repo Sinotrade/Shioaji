@@ -608,7 +608,7 @@ the contract's base exchange). Three quote types exist for US stocks:
 | `QuoteType.TickFull` (`"tick_full"`, US only) | `IS/v1/TIC/{exchange}/{code}` | Every trade: odd lots, special-condition and volume-only trades included |
 | `QuoteType.BidAsk` (`"bid_ask"`) | `IS/v1/QUO/{exchange}/{code}` | Best bid/ask, one level |
 
-`QuoteType.Quote` raises `US quotes support Tick, TickFull and BidAsk only`,
+For US stocks, `QuoteType.Quote` raises `US quotes support Tick, TickFull and BidAsk only`,
 and `intraday_odd=True` raises (odd-lot trades are on `TickFull` with
 `odd_lot=True`). US events use their own callbacks and never reach the Taiwan
 `on_tick_stk_v1` / `on_bidask_stk_v1`.
@@ -648,13 +648,11 @@ aapl = api.contracts.get("AAPL", region="US")  # base exchange from the contract
 
 @api.on_tick_stk_us_v1()
 def on_tick_stk_us_v1(tick: sj.UsTick):
-    if tick.stale:                    # never act on a stale/delayed quote as realtime
-        return
-    print(tick.code, tick.price, tick.volume, tick.session, tick.odd_lot)
+    print(tick.code, tick.price, tick.volume, tick.session, tick.trade_cond, tick.updates_last)
 
 @api.on_bidask_stk_us_v1()
 def on_bidask_stk_us_v1(quote: sj.UsBidAsk):
-    print(quote.code, quote.bid_price[0], quote.ask_price[0], quote.freshness.status)
+    print(quote.code, quote.bid_price[0], quote.ask_price[0], quote.quote_cond)
 
 api.subscribe(aapl, quote_type=sj.QuoteType.Tick)        # trimmed: last-price trades + extended-hours round lots
 # api.subscribe(aapl, quote_type=sj.QuoteType.TickFull) # every trade incl. odd lots (pick one)
@@ -676,7 +674,7 @@ api.subscribe(aapl, quote_type=sj.QuoteType.BidAsk)
   transparently: callbacks and SSE events still get one `UsTick` / `UsBidAsk`
   each, in order, so nothing changes for users. Only when decoding raw
   payloads yourself (e.g. a recorded feed), use
-  `sj.UsTick.from_msgpack_batch(data, topic, receive_ts=None)` /
+  `sj.UsTick.from_msgpack_batch(data, topic)` /
   `sj.UsBidAsk.from_msgpack_batch(...)`, which accept both shapes and return a
   list; `from_msgpack` accepts a single payload only.
   打包訊息：行情量大時，同一 topic 的多筆 Tick／BidAsk 可能包成一則送出。1.8.0 起 SDK 自動拆開，callback 與 SSE 仍是一筆一筆、照順序，使用者不用改任何東西。自己解原始 payload（例如錄下來的資料）時改用 `from_msgpack_batch`，單筆與打包都收、回傳 list；`from_msgpack` 只收單筆。
@@ -705,7 +703,8 @@ their regular-session values, so split by `session`, read the trade price from
 | `open`, `high`, `low`, `price_chg`, `pct_chg`, `chg_type` | Regular-session state; change is vs the previous trading day's official close 正規盤狀態；漲跌以前一交易日官方收盤為基準 |
 | `updates_last` | `True` if this trade updates last/high/low 此筆是否帶動最新價與高低 |
 | `odd_lot` | Odd-lot trade (below a round lot); never updates last 碎股，不帶動最新價 |
-| `trade_cond`, `ext_trade_cond` | Raw trade condition codes (CFAPI 2500 / 1021) 原始條件碼 |
+| `trade_cond` | Raw trade condition (token 2500), passed through as sent; see [Condition codes](#condition-codes-條件碼) 原始成交條件碼 |
+| `ext_trade_cond` | Raw 4-layer sale condition (token 1021); `0` when absent; see [Condition codes](#condition-codes-條件碼) 四層銷售條件原值 |
 | `session` | `UsTradingSession.PreMarket` (1), `Regular` (2), `AfterHours` (3), `Overnight` (4, 21:00-04:00 ET, from around 2026-12-06 約 2026-12-06 起的夜盤; its trades after 20:00 ET belong to the next trade date 美東 20:00 後的成交歸下一交易日), `Unknown` (0) 盤別 |
 | `ext_close`, `ext_high`, `ext_low` | Current pre-market, after-hours or overnight last/high/low; `None` during regular session 盤前／盤後／夜盤那組最新價與高低，正規盤為 None |
 | `amount`, `total_amount` | Decimal dollars (not rounded) 金額為 Decimal，不取整 |
@@ -776,43 +775,96 @@ is `0` normal, `43` crossed (bid above ask), `54` locked (bid equals ask); a
 crossed or locked quote is a real market state, not a data error.
 Tick／BidAsk 仍帶個股的 `tradable_status`、`market_phase` 原始值；盤別優先用 `session`。`quote_cond` 交叉、鎖定是市場真實狀態，不是資料錯誤。
 
-### Freshness 新鮮度
+### Condition codes 條件碼
 
-Every `UsTick` / `UsBidAsk` has `freshness` (`QuoteFreshness`), stamped when the
-client receives the message. Agents must check it before treating a quote as
-realtime.
-每筆美股行情都帶 `freshness`，在 client 收到時計算；agent 使用前必須先檢查。
+US quotes are passed through exactly as the feed sends them; the SDK only
+renames fields and converts types (Decimal, datetime, the `session` enum). There
+is no SDK-computed delay or staleness field (the `freshness` / `stale` fields of
+1.8.0 were removed in 1.8.1). `odd_lot`, `updates_last` and `session` are set
+by the feed from the condition codes below, not by the SDK.
+美股行情照 feed 原樣轉送，SDK 只改名與轉型別（Decimal、datetime、`session` enum），不自行計算延遲或過時（1.8.0 的 `freshness`／`stale` 已於 1.8.1 移除）。`odd_lot`、`updates_last`、`session` 由 feed 依下列條件碼判斷，不是 SDK 加的。
 
-| Field 欄位 | Meaning 說明 |
-|---|---|
-| `source_ts` | Exchange time `exchange_datetime` when present, otherwise `datetime` (when the data vendor received it); epoch µs UTC 來源時間（優先用交易所時間） |
-| `receive_ts` | Local receive time, epoch µs UTC 本機收到時間 |
-| `age_us` / `age` | Transport delay `receive_ts - source_ts` (µs / seconds); negative = source clock ahead 傳輸延遲 |
-| `stale_after_us` | Threshold used 判斷門檻 |
-| `feed` | `"Realtime"` or `"Delayed"` 來源類型 |
-| `status` | `FreshnessStatus.Realtime`, `Stale`, or `Delayed` |
-| `stale` | `True` unless `status == Realtime` 非即時即為 True |
+**`trade_cond` (UsTick, token 2500)**: one condition per trade. Use
+`updates_last` to decide whether a trade moves the last price; read
+`trade_cond` only when you need the finer category.
+每筆成交一個條件值。判斷是否影響最新價看 `updates_last`；要細分才查 `trade_cond`。
 
-Policy 規則:
-- `Realtime` only when the feed is realtime **and** the transport delay
-  (`age`) is within the threshold.
-- `Stale`: realtime feed but the delay exceeds the threshold, or no source time.
-- Staleness measures **transport delay only**, never the time since the previous
-  trade. Illiquid symbols, warrants and pre/after-hours sessions can go minutes
-  between trades and are still realtime; a long gap between messages is not
-  stale. 只看傳輸延遲，不看距離上一筆多久；冷門股、盤前盤後幾分鐘才一筆仍是即時。
-- `Delayed`: the feed itself is delayed (any path other than the realtime
-  `IS/v1` root); **never** reported as realtime, whatever the age.
-- Threshold default **3000 ms**; override with env `SJ_US_QUOTE_STALE_AFTER_MS`
-  or `sj.set_us_quote_stale_after_ms(ms)` (`sj.get_us_quote_stale_after_ms()`).
-- HTTP/SSE JSON carries the same object: `"freshness": {"source_ts", "receive_ts",
-  "age_us", "stale_after_us", "feed", "status", "stale"}`; `session` is a string
-  (`"PreMarket"`, `"Regular"`, `"AfterHours"`, `"Overnight"`, `"Unknown"`) and decimals are strings.
+| Value 值 | Meaning 意義 | Updates last/high/low 更新最新價 |
+|---|---|---|
+| `0` | Regular sale 一般成交 | Yes 是 |
+| `1`, `2`, `4`, `5`, `6`, `11`, `15`, `19`, `24`, `25`, `49`, `53`, `54` | Acquisition, Bunched, Distribution, reserved, Intermarket Sweep (ISO, `6`), Rule 155, Opened, Split, Cross, Yellow Flag, Stopped Stock, Re-Opening, Closing Prints | Yes 是 |
+| `12` | Sold Last 晚報成交 | Yes before 16:01:30 ET, no after 16:01:30 ET 前為是，之後否 |
+| `7`, `16`, `26`, `52` | Bunched Sold, Prior Reference Price, Sold out of sequence, Derivatively Priced | High/low only, not last 只更新高低 |
+| `9`, `27`, `28` | Odd lot (trade / execution / cross); `odd_lot=True` 碎股 | No 否 |
+| `20`, `21` | Extended hours / extended hours sold out of sequence 盤前盤後 | No; updates `ext_close`/`ext_high`/`ext_low` (except odd lots and non-current prices) 否，更新盤前盤後那組 |
+| `3`, `8`, `18`, `22`, `23`, `55` | Cash, Price Variation, Seller, Contingent, Weighted Average Price, Qualified Contingent Trade | No 否 |
+| other 其他 (incl. reserved `10`, `14`, `56`) | Unknown 未知; still delivered 照常發送 | No 否 |
 
-When answering a user about a US price, say how old it is and whether it is
-realtime; if `stale` is true, say the quote is stale/delayed rather than quoting
-it as the current price.
-回答美股價格時要說明資料時間與是否即時；`stale` 為 True 時要明講是延遲／過時資料。
+Official open/close prints (`13` NOCP, `17` NOOP, `57` consolidated late price)
+update state but are not sent as ticks.
+官方收盤／開盤價（13、17、57）只記入狀態，不會發 Tick。
+
+**`ext_trade_cond` (UsTick, token 1021)**: the four UTP sale-condition layers
+packed into one integer, two digits per layer, high to low: settlement type,
+trade-through exemption, session/sequence, exchange detail. Each layer uses the
+same codes as `trade_cond`. `0` when absent.
+四層銷售條件串成一個整數，每層兩位數，由高到低：結算類型、穿價豁免原因、盤別／順序、交易所細節；每層代碼與 `trade_cond` 同一套，沒帶為 0。
+
+| Example 例 | Layers 各層 | Meaning 意義 |
+|---|---|---|
+| `0` | 0 / 0 / 0 / 0 | Regular sale 一般成交 |
+| `62027` | 0 / 6 / 20 / 27 | ISO + extended hours + odd lot 盤前盤後 ISO 碎股 |
+| `2027` | 0 / 0 / 20 / 27 | Extended-hours odd lot 盤前盤後碎股 |
+| `2016` | 0 / 0 / 20 / 16 | Late-reported prior reference price, e.g. a block reported after the close 收盤後補報 |
+
+Feed rules: 4th layer `09` or `27` means `odd_lot=True` whatever
+`trade_cond` is; 4th layer `08`, `13`, `16`, `17`, `22`, `23` or 2nd layer `52`,
+`55` is not a current price and does not update `ext_*`.
+第 4 層為 09 或 27 即碎股；第 4 層為 08、13、16、17、22、23 或第 2 層為 52、55 不是當下市價，不更新 `ext_*`。
+
+**`quote_cond` (UsBidAsk, token 2003)**: `0` normal, `43` crossed (bid above
+ask), `54` locked (bid equals ask); `0` until first received, then the last
+value is kept. Crossed or locked is a real market state, not a data error.
+`0` 正常、`43` 交叉、`54` 鎖定；未收到為 0，之後沿用最近值。交叉／鎖定是市場真實狀態。
+
+**Timestamps 時間**: `exchange_datetime` is the exchange's time and `datetime`
+is when the data vendor sent the message. They are raw values; if you need to
+spot an old quote (for example a vendor replay), compare `exchange_datetime`
+with `datetime` or with your own clock yourself. The condition codes do not
+mark replays.
+`exchange_datetime` 是交易所時間，`datetime` 是資料商送出時間，皆為原值。要辨識舊報價（例如資料商重送）請自行比較 `exchange_datetime` 與 `datetime` 或本機時間；條件碼不會標示重送。
+
+When answering a user about a US price, give its `exchange_datetime` and
+`session`.
+回答美股價格時附上 `exchange_datetime` 與 `session`。
+
+HTTP/SSE JSON carries the same fields; `session` is a string (`"PreMarket"`,
+`"Regular"`, `"AfterHours"`, `"Overnight"`, `"Unknown"`) and decimals are strings.
+
+### US Index Quotes 美股指數行情
+
+> **1.8.1.** NASDAQ indices (`region="US"`, `security_type="IND"`,
+> contracts: [CONTRACTS.md § US Indices](CONTRACTS.md#us-indices-美股指數)).
+
+Any `quote_type` subscribes the single index topic `IS/v1/IDX/NASDAQ/{code}`
+(like Taiwan indices). Quotes arrive as `QuoteIdxV1` on the existing
+`on_quote_idx_v1` callback (HTTP: `quote_idx` SSE), about one per second, with
+`reference` / `open` / `high` / `low` / `close`; `COMP` and `NDX` also carry
+`vol_sum`. `date` / `time` are US Eastern and `datetime` is tz-aware US
+Eastern (`-05:00` / `-04:00`); Taiwan index `datetime` stays naive. In HTTP
+JSON the offset is on `Time` (e.g. `"09:47:22.115000-05:00"`). No historical
+ticks for indices; snapshots and K-bars accept the index contract.
+任何 quote_type 都訂 `IS/v1/IDX/NASDAQ/{code}`，走既有 `on_quote_idx_v1`；時間為美東且帶時區。
+
+```python
+comp = api.contracts.get("COMP", region="US", security_type="IND")
+
+@api.on_quote_idx_v1()
+def quote_idx_cb(quote):
+    print(quote.exchange, quote.code, quote.datetime, quote.close, quote.vol_sum)
+
+api.subscribe(comp)   # IS/v1/IDX/NASDAQ/COMP
+```
 
 ---
 

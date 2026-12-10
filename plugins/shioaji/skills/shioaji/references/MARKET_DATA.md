@@ -726,20 +726,25 @@ if aapl is None or tsmc is None:
 
 `api.snapshots()` accepts Taiwan and US contracts mixed (max 2500 in total) and
 returns rows in input order: `Snapshot` (`region == "TW"`) for Taiwan,
-`UsSnapshot` (`region == "US"`) for US. Dispatch on `region` or `isinstance`.
+`UsSnapshot` (`region == "US"`) for US stocks and, from 1.8.1, US indices.
+Dispatch on `region` or `isinstance`; within US rows,
+`snap.security_type == SecurityType.Index` marks an index
+(`SecurityType.Stock` for stocks, also for rows from older servers).
 台美可混在同一次呼叫（合計最多 2500 檔），依輸入順序回傳；用 `region` 或
-`isinstance` 分辨。
+`isinstance` 分辨，美股再用 `security_type` 分個股／指數。
 
 ```python
 for snap in api.snapshots([tsmc, aapl]):
     if isinstance(snap, sj.UsSnapshot):          # snap.region == "US"
-        print(snap.code, snap.datetime, snap.trade_date, snap.session,
+        is_index = snap.security_type == sj.SecurityType.Index
+        print(snap.code, is_index, snap.datetime, snap.trade_date, snap.session,
               snap.close, snap.ext_close)
     else:                                        # Snapshot, snap.region == "TW"
         print(snap.code, snap.close)
 ```
 
 ```python
+us.security_type     # SecurityType.Stock, or SecurityType.Index for a US index (1.8.1)
 us.ts                # int: UTC epoch ns
 us.datetime          # datetime: same instant, tz-aware UTC
 us.trade_date        # date: US Eastern trade date, rolls over at 20:00 ET from around 2026-12-06 美東交易日
@@ -980,8 +985,10 @@ curl -X POST http://localhost:8080/api/v1/data/ticks \
        "sessions": ["PreMarket", "Regular", "AfterHours"], "offset": 100000}'
 ```
 
-- Snapshots: each row carries `region` (`"TW"` / `"US"`), the OpenAPI
-  discriminator. US rows have integer `ts` (UTC ns), `trade_date`
+- Snapshots: each row carries `region` (`"TW"` / `"US"`); US rows are
+  `UsSnapshot` with `security_type` `"STK"` (US stock) or, from 1.8.1,
+  `"IND"` (US index). Taiwan rows have no `security_type`. OpenAPI discriminates on `region`, then
+  `security_type` (`UsSnapshotRow`). US rows have integer `ts` (UTC ns), `trade_date`
   (`YYYY-MM-DD`), `session` as a name (`"PreMarket"`, `"Regular"`,
   `"AfterHours"`, `"Overnight"`, `"Unknown"`) and `null` for missing optional fields.
   Taiwan rows keep `datetime`.

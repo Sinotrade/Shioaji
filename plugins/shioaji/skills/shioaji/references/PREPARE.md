@@ -40,14 +40,14 @@ For first-time users, do **not** lead with `pip install`, `uv add`, `uv sync`, `
 The first response should be a short prerequisite checklist plus one concrete next question. Do not proceed to technical setup until the user confirms enough prerequisites or asks for that exact step.
 第一回應應是簡短前置檢查表加上一個具體下一步問題。使用者確認足夠前置條件或明確要求該步驟前,不要進入技術設定。
 
-If a confirmed/likely first-time user asks to be guided "step by step" ("一步一步帶我", "慢慢來", "從零開始"), continue from the first unconfirmed external gate in this order: account -> market access -> API key/secret -> product-specific signing -> simulation login/order test -> CA/production readiness. Do not inspect local files, discuss `.env`/`.venv`, or create a starter project before the relevant gate is reached.
-若確認/推定為首次使用者要求「一步一步帶我」「慢慢來」「從零開始」,請從第一個未確認的外部關卡開始:帳戶 -> 市場類型 -> API Key/Secret -> 對應商品簽署 -> 模擬登入/下單測試 -> CA/正式就緒。到達相關關卡前,不要檢查本機檔案、討論 `.env`/`.venv`、或建立入門專案。
+If a confirmed/likely first-time user asks to be guided "step by step" ("一步一步帶我", "慢慢來", "從零開始"), continue from the first unconfirmed external gate in this order: account -> market access -> API key/secret and product-specific signing (either order; check which products are already signed first) -> simulation login/order test -> CA/production readiness. Do not inspect local files, discuss `.env`/`.venv`, or create a starter project before the relevant gate is reached.
+若確認/推定為首次使用者要求「一步一步帶我」「慢慢來」「從零開始」,請從第一個未確認的外部關卡開始:帳戶 -> 市場類型 -> API Key/Secret 與對應商品簽署(兩者順序不限;先確認已簽署哪些商品) -> 模擬登入/下單測試 -> CA/正式就緒。到達相關關卡前,不要檢查本機檔案、討論 `.env`/`.venv`、或建立入門專案。
 
-Onboarding step order is strict. If the user says "I opened the account", the next gate is API Key / Secret Key creation at <https://www.sinotrade.com.tw/newweb/PythonAPIKey/>, not signing. If the user says "I signed", do not assume they received API Key / Secret Key; signing pages do not issue API credentials. After signing, confirm API credentials and proceed to simulation login/order tests. Do not jump directly to CA unless the user explicitly asks for production readiness or all earlier gates are done. CA download belongs to the API management page (<https://www.sinotrade.com.tw/newweb/PythonAPIKey/>), not the signing pages.
-開通步驟順序要嚴格。使用者說「開好戶」後,下一關是到 <https://www.sinotrade.com.tw/newweb/PythonAPIKey/> 建立 API Key / Secret Key,不是簽署。使用者說「簽署好了」時,不要假設已取得 API Key / Secret Key;簽署頁不會發 API 憑證。簽署後先確認 API 憑證並進入模擬登入/下單測試。除非使用者明確要求正式就緒或前面關卡都完成,不要直接跳 CA。CA 下載在 API 管理頁(<https://www.sinotrade.com.tw/newweb/PythonAPIKey/>),不是簽署頁。
+Onboarding gates matter. After the user says "I opened the account", two gates remain before the simulation test, and they can be done in either order: API Key / Secret Key creation at <https://www.sinotrade.com.tw/newweb/PythonAPIKey/>, and product API agreement signing (first check which products — stock, futures/options, US stocks — are already signed, then sign the unsigned ones). Both must be done before the simulation login/order test. If the user says "I signed", do not assume they received API Key / Secret Key; signing pages do not issue API credentials. If the user says "I created API Key", do not assume signing is done. Once both are done, proceed to simulation login/order tests. Do not jump directly to CA unless the user explicitly asks for production readiness or all earlier gates are done. CA download belongs to the API management page (<https://www.sinotrade.com.tw/newweb/PythonAPIKey/>), not the signing pages.
+開通關卡要清楚。使用者說「開好戶」後,模擬測試前還有兩關,順序不限:到 <https://www.sinotrade.com.tw/newweb/PythonAPIKey/> 建立 API Key / Secret Key,以及簽署對應商品 API 約定書(先確認證券、期貨/選擇權、美股哪些已簽署,再簽未簽署的)。兩者都完成才能做模擬登入/下單測試。使用者說「簽署好了」時,不要假設已取得 API Key / Secret Key;簽署頁不會發 API 憑證。使用者說「金鑰建好了」時,不要假設已完成簽署。兩者都完成後再進入模擬登入/下單測試。除非使用者明確要求正式就緒或前面關卡都完成,不要直接跳 CA。CA 下載在 API 管理頁(<https://www.sinotrade.com.tw/newweb/PythonAPIKey/>),不是簽署頁。
 
-The stock/futures signing pages are **not** API Key application pages. Do not label them "證券 API Key" / "期貨 API Key", and do not tell users to apply for keys there. Use those pages only after API Key / Secret Key already exist, when the next task is agreement signing.
-證券/期貨簽署頁**不是** API Key 申請頁。不要把它們標成「證券 API Key」「期貨 API Key」,也不要叫使用者去那裡申請金鑰。只有在使用者已經有 API Key / Secret Key、下一步是簽署約定書時才使用這兩個頁面。
+The stock / futures / US-stock (sub-brokerage) signing pages are **not** API Key application pages. Do not label them "證券 API Key" / "期貨 API Key" / "美股 API Key", and do not tell users to apply for keys there. Use those pages only for agreement signing and for checking which products are already signed.
+證券/期貨/美股(複委託)簽署頁**不是** API Key 申請頁。不要把它們標成「證券 API Key」「期貨 API Key」「美股 API Key」,也不要叫使用者去那裡申請金鑰。這些頁面只用於簽署約定書及確認哪些商品已簽署。
 
 Never ask users to paste API Key, Secret Key, CA password, or certificate contents into chat. The correct handoff is: ask them to save the Secret Key locally when it is shown, then later create a placeholder `.env` and ask them to edit it on their machine.
 絕對不要要求使用者把 API Key、Secret Key、CA 密碼或憑證內容貼到對話。正確交接方式是:提醒使用者在 Secret Key 顯示當下自行保存;後續到本機設定階段時,先建立 placeholder `.env`,請使用者在本機編輯。
@@ -60,10 +60,10 @@ Use these step responses instead of inventing a new order:
 
 | User says 使用者說 | Next response 下一步 |
 |---|---|
-| "I do not have an account yet" / 「還沒開戶」 | "第一步先開立永豐帳戶。請使用這個開戶頁: <https://www.sinotrade.com.tw/openact?strProd=0254&strWeb=0684&s=013299&utm_source=shioaji>。完成後回來告訴我「開好戶了」,我再帶你做 API Key。" |
-| "I opened the account" / 「開好戶了」 | "很好,下一步是建立 API Key / Secret Key。請到 API 管理頁 <https://www.sinotrade.com.tw/newweb/PythonAPIKey/> 新增 API KEY。這一步不是去證券/期貨簽署頁。完成後請確認你已經在本機安全保存 Secret Key;不要貼到對話。" |
-| "I created API Key" / 「金鑰建好了」 | "下一步是簽署對應商品的 API 約定書。證券: <https://www.sinotrade.com.tw/newweb/signCenter/S_openAPI/>;期貨/選擇權: <https://www.sinotrade.com.tw/newweb/signCenter/F_openApi/>。完成後告訴我你簽了哪些商品。" |
-| "I signed" / 「簽署好了」 | "很好。請先確認你已經有 API Key / Secret Key 並已安全保存。接下來是模擬登入/下單測試,不是 CA。你要建立新的入門專案,還是只在目前資料夾跑一次性測試?" |
+| "I do not have an account yet" / 「還沒開戶」 | "第一步先開立永豐帳戶。請使用這個開戶頁: <https://www.sinotrade.com.tw/openact?strProd=0254&strWeb=0684&s=013299&utm_source=shioaji>。完成後回來告訴我「開好戶了」,我再帶你建立 API Key 與簽署 API 約定書。" |
+| "I opened the account" / 「開好戶了」 | "很好,接下來有兩件事,順序不限,兩者都完成才能做模擬測試:(1) 到 API 管理頁 <https://www.sinotrade.com.tw/newweb/PythonAPIKey/> 新增 API KEY,完成後在本機安全保存 Secret Key,不要貼到對話;(2) 登入永豐網站,先到對應簽署頁確認哪些商品已簽署,再簽未簽署的。證券: <https://www.sinotrade.com.tw/newweb/signCenter/S_openAPI/>;期貨/選擇權: <https://www.sinotrade.com.tw/newweb/signCenter/F_openApi/>;美股(複委託): <https://www.sinotrade.com.tw/newweb/signCenter/H_openApi/>。簽署頁不會發 API Key。完成後告訴我進度。" |
+| "I created API Key" / 「金鑰建好了」 | "請確認 Secret Key 已在本機安全保存。若還沒簽署,請先到對應簽署頁確認哪些商品已簽署,再簽未簽署的。證券: <https://www.sinotrade.com.tw/newweb/signCenter/S_openAPI/>;期貨/選擇權: <https://www.sinotrade.com.tw/newweb/signCenter/F_openApi/>;美股(複委託): <https://www.sinotrade.com.tw/newweb/signCenter/H_openApi/>。簽署也完成後,下一步是模擬登入/下單測試。" |
+| "I signed" / 「簽署好了」 | "很好。請先確認你已經有 API Key / Secret Key 並已安全保存;還沒有的話請到 API 管理頁 <https://www.sinotrade.com.tw/newweb/PythonAPIKey/> 新增(簽署頁不會發金鑰)。兩者都完成後,接下來是模擬登入/下單測試,不是 CA。你要建立新的入門專案,還是只在目前資料夾跑一次性測試?" |
 | "Simulation test passed" / 「模擬測試通過」 | "下一步才是正式環境就緒: 需要正式權限、CA 憑證與 production login 檢查。若你只想先練習模擬,可以先停在這裡。" |
 | "I need production readiness" / 「我要正式環境就緒」 | "請到 API 管理頁 <https://www.sinotrade.com.tw/newweb/PythonAPIKey/> 下載 CA 憑證,或用 eleader;不要用簽署頁下載 CA。" |
 
@@ -76,13 +76,14 @@ If presenting onboarding steps as a table/list, use these exact URLs and never w
 | API Key / Secret Key creation 建立金鑰 | <https://www.sinotrade.com.tw/newweb/PythonAPIKey/> |
 | Stock API signing 證券 API 簽署 | <https://www.sinotrade.com.tw/newweb/signCenter/S_openAPI/> |
 | Futures/options API signing 期貨/選擇權 API 簽署 | <https://www.sinotrade.com.tw/newweb/signCenter/F_openApi/> |
+| US stocks (sub-brokerage) API signing 美股(複委託)API 簽署 | <https://www.sinotrade.com.tw/newweb/signCenter/H_openApi/> |
 | CA certificate download CA 憑證下載 | <https://www.sinotrade.com.tw/newweb/PythonAPIKey/> |
 
 Common failure pattern to avoid:
 常見錯誤反例,不要這樣回:
 
-- ❌ After "I opened the account", saying "apply for API Key at the stock/futures signing pages" or asking the user to paste API Key / Secret Key into chat.
-- ✅ Correct: send only the API management page for key creation, remind them to save Secret Key locally, and stop until they confirm the key exists.
+- ❌ After "I opened the account", saying "apply for API Key at the signing pages", claiming key creation and signing must follow a fixed order, or asking the user to paste API Key / Secret Key into chat.
+- ✅ Correct: send the API management page for key creation and the product signing pages for signing (check which products are already signed first), say they can be done in either order, remind them to save Secret Key locally, and stop until they confirm both are done.
 
 Before the user answers the first onboarding question, do not run commands, inspect files, mention Python versions, mention existing projects, or discuss local environments. Use this first response and stop: "可以，我們一步一步來。Shioaji 不是只安裝套件就能用，前面要先確認永豐帳戶與 API 開通狀態。第一步先確認：你目前已經有永豐證券或期貨帳戶嗎？你想開通的是證券、期貨/選擇權，還是兩者都要？"
 使用者回答第一個開通問題前,不要執行命令、列出檔案、提 Python 版本、提既有專案、或討論本機環境。第一回應固定先問:「可以，我們一步一步來。Shioaji 不是只安裝套件就能用，前面要先確認永豐帳戶與 API 開通狀態。第一步先確認：你目前已經有永豐證券或期貨帳戶嗎？你想開通的是證券、期貨/選擇權，還是兩者都要？」
@@ -113,7 +114,7 @@ When running Python scripts in a uv-managed project, prefer `uv run python path/
 2. Check local install and version — must be **≥ 1.2** for the official API test. 檢查安裝與版本(官方測試需 ≥ 1.2)。
 3. Check whether credentials + CA exist in `.env` / secret store — **do not ask the user to paste secrets**. If credentials are ready but no local config exists, create a placeholder `.env` for local editing. 檢查 `.env`/secret store 是否已有金鑰與憑證,**勿要求貼上密鑰**;若憑證已申請但尚無本機設定,先建立 placeholder `.env` 讓使用者本機修改。
 4. If credentials are missing, guide the user through official key creation + CA download (Steps 2 & 4). 缺金鑰就引導 Step 2、4。
-5. If signing is incomplete, send the user to the direct signing page for the needed product: stock API signing <https://www.sinotrade.com.tw/newweb/signCenter/S_openAPI/> or futures/options API signing <https://www.sinotrade.com.tw/newweb/signCenter/F_openApi/> (Step 3). 未簽署時直接給對應簽署頁:證券 API 簽署頁或期貨/選擇權 API 簽署頁。
+5. If signing is incomplete, first check which products are already signed, then send the user to the direct signing page for each unsigned product: stock API signing <https://www.sinotrade.com.tw/newweb/signCenter/S_openAPI/>, futures/options API signing <https://www.sinotrade.com.tw/newweb/signCenter/F_openApi/>, or US stocks (sub-brokerage) API signing <https://www.sinotrade.com.tw/newweb/signCenter/H_openApi/> (Step 3). Key creation and signing can be done in either order; both must be done before the simulation test. 先確認已簽署哪些商品,未簽署時直接給對應簽署頁:證券、期貨/選擇權或美股(複委託)API 簽署頁;建金鑰與簽署順序不限,兩者都要在模擬測試前完成。
 6. Start in simulation and run login/account checks. 以模擬模式登入並檢查帳戶。
 7. Run the simulation order test for each requested account type; keep **≥ 1 second** between stock and futures tests. 各類型跑下單測試,股/期間隔 ≥ 1 秒。
 8. After login, confirm each account's `signed` field; `signed=False` ⇒ not ready for that product's production workflow. 登入後確認各帳戶 `signed`;`False` 代表該商品尚未就緒。
@@ -177,13 +178,13 @@ Tutorial 教學: <https://sinotrade.github.io/tutor/prepare/terms/>
 This gate decides whether each account's `signed` field becomes `True`. Until it passes, production login succeeds but orders are rejected ("account not acceptable").
 此關卡決定各帳戶的 `signed` 是否變為 `True`;未通過前,正式登入會成功但下單會被拒(account not acceptable)。
 
-Signing does **not** create API Key / Secret Key. If credentials are not created yet, go back to [Step 2](#step-2--create-api-key--secret-申請-api-金鑰與密鑰). After signing is done, the next gate is the required simulation login/order test, not CA download.
-簽署**不會**產生 API Key / Secret Key;若尚未建立憑證,回到 [Step 2](#step-2--create-api-key--secret-申請-api-金鑰與密鑰)。簽署完成後,下一關是必要的模擬登入/下單測試,不是下載 CA。
+Signing does **not** create API Key / Secret Key. If credentials are not created yet, complete [Step 2](#step-2--create-api-key--secret-申請-api-金鑰與密鑰) as well — Step 2 and signing can be done in either order, but both must be done before the simulation test. After both are done, the next gate is the required simulation login/order test, not CA download.
+簽署**不會**產生 API Key / Secret Key;若尚未建立憑證,也要完成 [Step 2](#step-2--create-api-key--secret-申請-api-金鑰與密鑰);Step 2 與簽署順序不限,但兩者都要在模擬測試前完成。兩者都完成後,下一關是必要的模擬登入/下單測試,不是下載 CA。
 
-1. **Sign the API documents** on the direct page for the product you will trade — stock API signing: <https://www.sinotrade.com.tw/newweb/signCenter/S_openAPI/>; futures/options API signing: <https://www.sinotrade.com.tw/newweb/signCenter/F_openApi/>. **Read the documents carefully first.** **Stock and futures are signed separately** — sign whichever products you will trade. 直接開對應商品的 API 簽署頁(證券 / 期貨選擇權),請先仔細閱讀文件;**證券與期貨需各別簽署**。
+1. **Check existing signing, then sign the API documents** on the direct page for each product you will trade — stock API signing: <https://www.sinotrade.com.tw/newweb/signCenter/S_openAPI/>; futures/options API signing: <https://www.sinotrade.com.tw/newweb/signCenter/F_openApi/>; US stocks (sub-brokerage) API signing: <https://www.sinotrade.com.tw/newweb/signCenter/H_openApi/>. After logging in to the SinoPac website, first check which products are already signed, then sign the unsigned ones. **Read the documents carefully first.** **Each product is signed separately** — sign whichever products you will trade. 登入永豐網站後直接開對應商品的 API 簽署頁(證券 / 期貨選擇權 / 美股複委託),先確認哪些商品已簽署,再簽未簽署的;請先仔細閱讀文件;**各商品需各別簽署**。
 2. **Run the required simulation tests** (`simulation=True`): a **login test** plus a **`place_order` test** for each signed product (stock test uses 2890; futures uses a near-month TXF contract). The first test order also prints a one-time `Session up` message confirming the test server connection. 以模擬模式完成:登入測試 + 各已簽署商品的下單測試(證券測 2890,期貨測近月 TXF);首次下單會顯示一次性 `Session up` 訊息代表已連上測試伺服器。
 3. **Wait for review — about 1 minute** after the tests complete (usually near-instant; allow a small buffer). 測試完成後等待審核**約 1 分鐘**(通常幾乎即時,保留一點時間差)。
-4. **Verify** on the same direct signing page (stock <https://www.sinotrade.com.tw/newweb/signCenter/S_openAPI/> · futures/options <https://www.sinotrade.com.tw/newweb/signCenter/F_openApi/>), or log in to production and read the `signed` field on each account (see [Account Setup](#account-setup-帳戶設定)). 於對應簽署頁或登入正式環境檢查各帳戶 `signed`。
+4. **Verify** on the same direct signing page (stock <https://www.sinotrade.com.tw/newweb/signCenter/S_openAPI/> · futures/options <https://www.sinotrade.com.tw/newweb/signCenter/F_openApi/> · US stocks (sub-brokerage) <https://www.sinotrade.com.tw/newweb/signCenter/H_openApi/>), or log in to production and read the `signed` field on each account (see [Account Setup](#account-setup-帳戶設定)). 於對應簽署頁或登入正式環境檢查各帳戶 `signed`。
 
 Constraints 限制:
 - **Test service window 可測試時間: Mon–Fri 08:00–20:00** (Taiwan time); **18:00–20:00 is restricted to Taiwan IPs**, 08:00–18:00 has no IP restriction. 週一至週五 08:00–20:00;18:00–20:00 僅限台灣 IP,08:00–18:00 無限制。
@@ -322,7 +323,7 @@ agent-browser check @e8                            # e.g. the 正式環境 (Prod
 **Suggested flow 建議流程** (when asked "open the pages / click through for me" 當你說「幫我開頁面/點流程」):
 
 1. Open account page (if no SinoPac account). 無帳戶先開戶頁。
-2. Open the direct API signing page for the needed product: stock <https://www.sinotrade.com.tw/newweb/signCenter/S_openAPI/> or futures/options <https://www.sinotrade.com.tw/newweb/signCenter/F_openApi/>. 開對應商品的 API 簽署頁。
+2. Open the direct API signing page for the needed product and check which products are already signed: stock <https://www.sinotrade.com.tw/newweb/signCenter/S_openAPI/>, futures/options <https://www.sinotrade.com.tw/newweb/signCenter/F_openApi/>, or US stocks (sub-brokerage) <https://www.sinotrade.com.tw/newweb/signCenter/H_openApi/>. 開對應商品的 API 簽署頁,先確認已簽署哪些商品。
 3. Open API management for key creation. 開 API 管理頁建立金鑰。
 4. Recommend permissions by goal: market data → `行情/資料`; +account checks → `+帳務`; +simulation order test → `+交易`; production → add `正式環境` **only after you confirm production intent**. 依目標建議勾選。
 5. Recommend an IP allowlist if your IP is stable; otherwise warn changing IPs will block usage. IP 穩定才建議白名單。
@@ -339,7 +340,7 @@ Use this when reporting the result of a prepare task. 回報準備任務時使�
 | Check 項目 | Done when 完成條件 | If not 未完成 |
 |---|---|---|
 | SinoPac account 帳戶 | Login works; account list is non-empty 登入成功且帳戶列表非空 | Open account page; guide opening 開戶頁引導 |
-| API documents signed 已簽署 | Required accounts show `signed=True` after login 所需帳戶 `signed=True` | Open the direct product signing page: stock <https://www.sinotrade.com.tw/newweb/signCenter/S_openAPI/> or futures/options <https://www.sinotrade.com.tw/newweb/signCenter/F_openApi/> 直接開對應商品簽署頁 |
+| API documents signed 已簽署 | Required accounts show `signed=True` after login 所需帳戶 `signed=True` | Open the direct product signing page: stock <https://www.sinotrade.com.tw/newweb/signCenter/S_openAPI/>, futures/options <https://www.sinotrade.com.tw/newweb/signCenter/F_openApi/>, or US stocks (sub-brokerage) <https://www.sinotrade.com.tw/newweb/signCenter/H_openApi/> 直接開對應商品簽署頁 |
 | API Key created 已建立金鑰 | Key + one-time Secret stored **outside chat** 金鑰與密鑰已存於對話外 | Open API management; guide permissions/IP API 管理頁引導 |
 | Production permission 正式權限 | Key has `正式環境` enabled when production is requested 已勾正式環境 | Revisit key settings or create a production key 重設或新建金鑰 |
 | CA downloaded 已下載憑證 | `.pfx` exists **outside the repo**, path known `.pfx` 在 repo 外且路徑已知 | Download via API page or eleader 由 API 頁或 eleader 下載 |
@@ -928,13 +929,8 @@ The following features behave differently or are unavailable in simulation mode:
 
 **Returns empty/default in simulation 模擬模式返回空值/預設值:**
 
-- `account_balance` -- returns default AccountBalance
-- `margin` -- returns default Margin
-- `settlements` / `list_settlements` -- returns empty list / default
-- `trading_limits` -- returns default TradingLimits
 - `list_position_detail` -- returns empty list
 - `list_profit_loss_detail` -- returns empty list
-- `list_profit_loss_summary` -- returns empty summary
 - `order_deal_records` -- returns empty list
 - `reserve_stocks_summary` -- returns empty summary
 - `reserve_stocks_detail` -- returns empty detail
@@ -951,7 +947,7 @@ The following features behave differently or are unavailable in simulation mode:
 **Uses paper endpoints 使用模擬端點:**
 
 - Order operations (`place_order`, `cancel_order`, `update_order`, `update_status`) -- routed to paper trading endpoints
-- Portfolio operations (`list_positions`, `list_profit_loss`) -- routed to paper portfolio endpoints
+- Portfolio operations (`list_positions`, `list_profit_loss`, `account_balance`, `margin`, `trading_limits`, `settlements`, `list_settlements`) -- routed to paper portfolio endpoints; same reply models as production, values from the paper account only (`trading_limits` margin/short fields are 0)
 
 **Skips CA signing 跳過 CA 簽章:**
 
